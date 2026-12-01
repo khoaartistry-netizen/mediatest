@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ứng Dụng Ôn Tập Từ Vựng Thông Minh</title>
+  <!-- Tesseract.js for Image OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <!-- Mammoth.js for reading .docx files -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <!-- PDF.js for reading .pdf files with table/column structure -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (typeof pdfjsLib !== 'undefined') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
+  <style>
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-hover: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-soft: #eef2ff;
+      --primary-border: #c7d2fe;
+      --success: #16a34a;
+      --success-bg: #f0fdf4;
+      --success-border: #bbf7d0;
+      --success-text: #15803d;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #b91c1c;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --amber-text: #b45309;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 16px -2px rgba(15, 23, 42, 0.08);
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --radius-full: 9999px;
+      --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    html[data-theme="dark"] {
+      --bg-page: #0b1120;
+      --bg-card: #111827;
+      --bg-subtle: #1e293b;
+      --bg-hover: #263449;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --text-soft: #94a3b8;
+      --border: #273244;
+      --border-strong: #3b4a62;
+      --primary: #6366f1;
+      --primary-hover: #818cf8;
+      --primary-soft: rgba(99, 102, 241, 0.16);
+      --primary-border: rgba(129, 140, 248, 0.35);
+      --success: #22c55e;
+      --success-bg: rgba(34, 197, 94, 0.14);
+      --success-text: #4ade80;
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.14);
+      --danger-text: #f87171;
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.15);
+      --amber-text: #fbbf24;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Inter", system-ui, sans-serif; background-color: var(--bg-page); color: var(--text-main); line-height: 1.5; min-height: 100vh; transition: var(--transition); }
+    button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    .hidden { display: none !important; }
+    .app-shell { max-width: 1000px; margin: 0 auto; padding: 20px 16px 60px; }
+
+    header { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; background: var(--bg-card); padding: 20px; border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); border: 1px solid var(--border); }
+    @media(min-width: 640px) { header { flex-direction: row; justify-content: space-between; align-items: center; } }
+
+    .logo-area h1 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .logo-area p { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
+    .header-actions { display: flex; align-items: center; gap: 12px; }
+    .badge-streak { background: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber); padding: 6px 12px; border-radius: var(--radius-full); font-size: 0.85rem; font-weight: 600; }
+    .theme-toggle { width: 40px; height: 40px; border-radius: var(--radius-full); background: var(--bg-subtle); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; transition: var(--transition); }
+
+    .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .nav-tab { padding: 8px 14px; font-weight: 600; font-size: 0.88rem; color: var(--text-muted); background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-md); white-space: nowrap; transition: var(--transition); }
+    .nav-tab:hover { background: var(--bg-hover); color: var(--primary); }
+    .nav-tab.active { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary); }
+
+    .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 24px; box-shadow: var(--shadow-sm); margin-bottom: 20px; }
+    .card-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 20px; font-weight: 600; font-size: 0.95rem; border-radius: var(--radius-md); transition: var(--transition); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--bg-subtle); color: var(--text-main); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--bg-hover); }
+    .btn-danger { background: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger); }
+
+    .topic-selector { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; }
+    .topic-chip { padding: 8px 14px; border-radius: var(--radius-full); background: var(--bg-subtle); border: 1px solid var(--border); font-size: 0.85rem; font-weight: 600; color: var(--text-muted); transition: var(--transition); }
+    .topic-chip.active { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary); }
+
+    .quiz-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; font-size: 0.9rem; font-weight: 600; color: var(--text-muted); }
+    .progress-bar-container { width: 100%; height: 8px; background: var(--bg-subtle); border-radius: var(--radius-full); overflow: hidden; margin-bottom: 24px; border: 1px solid var(--border); }
+    .progress-bar-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.3s ease; }
+    .question-box { font-size: 1.35rem; font-weight: 700; text-align: center; margin-bottom: 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+    .audio-prompt-btn { display: inline-flex; align-items: center; gap: 8px; background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); padding: 10px 20px; border-radius: var(--radius-full); font-weight: 600; font-size: 0.95rem; transition: var(--transition); }
+    .audio-prompt-btn:hover { background: var(--primary); color: #fff; }
+
+    .options-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 24px; }
+    @media(min-width: 640px) { .options-grid { grid-template-columns: 1fr 1fr; } }
+    .option-btn { background: var(--bg-subtle); border: 2px solid var(--border); border-radius: var(--radius-lg); padding: 16px; font-size: 1rem; font-weight: 600; text-align: left; color: var(--text-main); transition: var(--transition); display: flex; align-items: center; justify-content: space-between; }
+    .option-btn:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-strong); }
+    .option-btn.correct { background: var(--success-bg) !important; border-color: var(--success) !important; color: var(--success-text) !important; }
+    .option-btn.incorrect { background: var(--danger-bg) !important; border-color: var(--danger) !important; color: var(--danger-text) !important; }
+
+    .feedback-box { padding: 16px; border-radius: var(--radius-md); margin-bottom: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .feedback-box.correct { background: var(--success-bg); color: var(--success-text); border: 1px solid var(--success); }
+    .feedback-box.incorrect { background: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger); }
+
+    .flashcard-stage { perspective: 1000px; width: 100%; max-width: 500px; height: 320px; margin: 0 auto 24px; }
+    .flashcard-inner { position: relative; width: 100%; height: 100%; text-align: center; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); transform-style: preserve-3d; cursor: pointer; }
+    .flashcard-inner.flipped { transform: rotateY(180deg); }
+    .flashcard-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: var(--radius-xl); border: 1px solid var(--border); background: var(--bg-card); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; box-shadow: var(--shadow-md); }
+    .flashcard-back { transform: rotateY(180deg); background: var(--primary-soft); border-color: var(--primary-border); }
+    .flashcard-controls { display: flex; justify-content: center; gap: 12px; margin-bottom: 20px; }
+
+    .typing-input-group { display: flex; gap: 10px; margin-bottom: 16px; }
+    .typing-input { flex: 1; padding: 14px 18px; border-radius: var(--radius-md); border: 2px solid var(--border); background: var(--bg-subtle); font-size: 1.05rem; outline: none; transition: var(--transition); }
+    .typing-input:focus { border-color: var(--primary); background: var(--bg-card); }
+
+    .vocab-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.9rem; }
+    .vocab-table th, .vocab-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+    .vocab-table th { background: var(--bg-subtle); font-weight: 700; color: var(--text-muted); }
+    .vocab-table tr:hover td { background: var(--bg-subtle); }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
+    .form-control { width: 100%; padding: 12px 16px; border-radius: var(--radius-md); border: 2px solid var(--border); background: var(--bg-subtle); font-size: 1rem; outline: none; transition: var(--transition); }
+    .form-control:focus { border-color: var(--primary); background: var(--bg-card); }
+    textarea.form-control { resize: vertical; min-height: 140px; }
+
+    .toast-stack { position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+    .toast { background: var(--text-main); color: var(--bg-page); padding: 10px 18px; border-radius: var(--radius-md); font-size: 0.88rem; font-weight: 600; box-shadow: var(--shadow-md); }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <header>
+      <div class="logo-area">
+        <h1>📚 Ứng Dụng Ôn Tập Từ Vựng Thông Minh</h1>
+        <p>Hệ thống học từ vựng đa năng với Flashcard, Trắc nghiệm, Tải file PDF/Word & OCR</p>
+      </div>
+      <div class="header-actions">
+        <div class="badge-streak" id="streakBadge">🔥 Chuỗi: 0 ngày</div>
+        <button type="button" class="theme-toggle" id="themeToggleBtn" title="Chuyển đổi giao diện sáng/tối">🌙</button>
+      </div>
+    </header>
+
+    <nav class="nav-tabs">
+      <button type="button" class="nav-tab active" data-target="viewQuiz">📝 Trắc nghiệm</button>
+      <button type="button" class="nav-tab" data-target="viewFlashcard">🃏 Flashcards</button>
+      <button type="button" class="nav-tab" data-target="viewSpelling">⌨️ Luyện gõ</button>
+      <button type="button" class="nav-tab" data-target="viewMissed">⚠️ Từ hay sai (<span id="missedCountBadge">0</span>)</button>
+      <button type="button" class="nav-tab" data-target="viewList">📚 Danh sách (<span id="totalVocabCount">0</span>)</button>
+      <button type="button" class="nav-tab" data-target="viewManage">⚙️ Thêm từ / Đọc file</button>
+    </nav>
+
+    <div class="topic-selector" id="homeTopicSelector">
+      <button type="button" class="topic-chip active" data-topic="all">🌐 Tất cả từ vựng</button>
+    </div>
+
+    <!-- VIEW 1: QUIZ -->
+    <section id="viewQuiz" class="view-section">
+      <div class="card">
+        <div class="quiz-header">
+          <span id="quizProgressText">Câu 1 / 10</span>
+          <span id="quizScoreText">Điểm: 0</span>
+        </div>
+        <div class="progress-bar-container"><div class="progress-bar-fill" id="quizProgressBar"></div></div>
+        <div class="question-box" id="quizQuestionBox"></div>
+        <div class="options-grid" id="quizOptionsGrid"></div>
+        <div id="quizFeedbackArea"></div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-primary hidden" id="quizNextBtn" onclick="nextQuizQuestion()">Câu tiếp theo →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: FLASHCARDS -->
+    <section id="viewFlashcard" class="view-section hidden">
+      <div class="card" style="text-align: center;">
+        <div class="quiz-header" style="justify-content: center; margin-bottom: 12px;"><span id="fcProgressText">Thẻ 1 / 1</span></div>
+        <div class="flashcard-stage" onclick="flipFlashcard()">
+          <div class="flashcard-inner" id="flashcardInner">
+            <div class="flashcard-face">
+              <h2 id="fcWord" style="font-size: 2rem; margin-bottom: 12px;">Word</h2>
+              <button type="button" class="audio-prompt-btn" onclick="event.stopPropagation(); playAudio(currentFcItem?.word)">🔊 Nghe phát âm</button>
+              <p style="font-size: 0.85rem; color: var(--text-soft); margin-top: 20px;">(Nhấp vào thẻ để lật xem nghĩa)</p>
+            </div>
+            <div class="flashcard-face flashcard-back">
+              <h3 id="fcMeaning" style="font-size: 1.5rem; color: var(--primary-hover); margin-bottom: 8px;">Nghĩa</h3>
+              <p id="fcTopic" style="font-size: 0.9rem; font-weight: 600; color: var(--text-muted);"></p>
+            </div>
+          </div>
+        </div>
+        <div class="flashcard-controls">
+          <button type="button" class="btn btn-secondary" onclick="prevFlashcard()">← Thẻ trước</button>
+          <button type="button" class="btn btn-primary" onclick="nextFlashcard()">Thẻ sau →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: SPELLING -->
+    <section id="viewSpelling" class="view-section hidden">
+      <div class="card">
+        <div class="quiz-header">
+          <span id="spellProgressText">Câu 1 / 10</span>
+          <span id="spellScoreText">Điểm: 0</span>
+        </div>
+        <div class="progress-bar-container"><div class="progress-bar-fill" id="spellProgressBar"></div></div>
+        <div class="question-box">
+          <div style="font-size: 1rem; color: var(--text-muted);">Gõ chính xác từ tiếng Anh cho nghĩa:</div>
+          <div id="spellMeaningPrompt" style="font-size: 1.5rem; color: var(--primary); margin: 8px 0;">Nghĩa tiếng Việt</div>
+          <button type="button" class="audio-prompt-btn" onclick="playAudio(currentSpellItem?.word)">🔊 Nghe gợi ý âm thanh</button>
+        </div>
+        <div class="typing-input-group">
+          <input type="text" id="spellInput" class="typing-input" placeholder="Nhập từ tiếng Anh..." autocomplete="off" />
+          <button type="button" class="btn btn-primary" onclick="checkSpelling()">Kiểm tra</button>
+        </div>
+        <div id="spellFeedbackArea"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: MISSED WORDS -->
+    <section id="viewMissed" class="view-section hidden">
+      <div class="card">
+        <h2 class="card-title">⚠️ Từ Vựng Cần Ôn Lại (<span id="missedTitleCount">0</span>)</h2>
+        <div id="missedTableContainer"></div>
+        <div style="display: flex; gap: 10px; margin-top: 16px;">
+          <button type="button" class="btn btn-primary" id="practiceMissedBtn" onclick="startQuizWithMissed()">Ôn tập ngay các từ này</button>
+          <button type="button" class="btn btn-secondary" onclick="clearMissedWords()">Xóa danh sách</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 7: VOCABULARY LIST -->
+    <section id="viewList" class="view-section hidden">
+      <div class="card">
+        <div class="card-title" style="flex-wrap: wrap; gap: 10px;">
+          <span>📚 Danh Sách Từ Vựng (<span id="totalVocabCountBadge">0</span> từ)</span>
+          <button type="button" class="btn btn-danger" style="padding: 6px 12px; font-size: 0.85rem;" onclick="clearAllVocabulary()">🗑️ Xóa toàn bộ danh sách</button>
+        </div>
+        <div style="margin-bottom: 16px;">
+          <input type="text" id="vocabSearchInput" class="typing-input" placeholder="🔍 Tìm kiếm từ vựng hoặc nghĩa..." oninput="renderVocabTable()" />
+        </div>
+        <div style="overflow-x: auto;">
+          <table class="vocab-table">
+            <thead>
+              <tr><th>STT</th><th>Từ vựng (English)</th><th>Phát âm</th><th>Nghĩa tiếng Việt</th><th>Chủ đề</th><th>Thao tác</th></tr>
+            </thead>
+            <tbody id="vocabTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 8: MANAGE & FILE UPLOAD -->
+    <section id="viewManage" class="view-section hidden">
+      <div class="card">
+        <h2 class="card-title">📂 Tải Lên File (PDF, Word, TXT, Ảnh) Hoặc Thêm Từ Mới</h2>
+        <p style="color: var(--text-muted); margin-bottom: 20px;">Hỗ trợ đọc bảng và danh sách từ vựng từ file PDF (kể cả PDF scan), Word (.docx), TXT/CSV và hình ảnh (OCR).</p>
+
+        <div class="form-group" id="docDropZone" style="background: var(--bg-subtle); padding: 20px; border-radius: var(--radius-lg); border: 2px dashed var(--border-strong); transition: var(--transition);">
+          <label for="documentUpload" style="font-size: 1rem; color: var(--primary); margin-bottom: 8px;">📄 Tải lên hoặc kéo thả file tài liệu (PDF, Word .docx, TXT, CSV):</label>
+          <input type="file" id="documentUpload" accept=".txt,.csv,.docx,.pdf" class="form-control" onchange="handleDocumentUpload(event)" />
+          <div id="fileParseStatus" style="margin-top: 8px; font-weight: 600; color: var(--primary); font-size: 0.88rem;"></div>
+        </div>
+
+        <div class="form-group" id="imgDropZone" style="background: var(--bg-subtle); padding: 20px; border-radius: var(--radius-lg); border: 2px dashed var(--border-strong); margin-top: 16px; transition: var(--transition);">
+          <label for="imageUpload" style="font-size: 1rem; color: var(--primary); margin-bottom: 8px;">🖼️ Hoặc quét chữ từ hình ảnh (OCR):</label>
+          <input type="file" id="imageUpload" accept="image/*" class="form-control" onchange="handleImageOCR(event)" />
+          <div id="ocrStatus" style="margin-top: 8px; font-weight: 600; color: var(--primary); font-size: 0.88rem;"></div>
+        </div>
+
+        <div class="form-group" style="margin-top: 20px;">
+          <label for="importTopicInput">Tên chủ đề cho bộ từ sắp nhập (tùy chọn):</label>
+          <input type="text" id="importTopicInput" class="form-control" placeholder="Mặc định: Từ Tự Thêm (hoặc tự lấy theo tên file)" />
+        </div>
+
+        <div class="form-group" style="margin-top: 12px;">
+          <label for="bulkInputText">Danh sách từ trích xuất (Mỗi dòng: <code>Word - Nghĩa</code>):</label>
+          <textarea id="bulkInputText" class="form-control" placeholder="Greeting - Chào hỏi&#10;Welcome - Chào mừng"></textarea>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px;">
+          <button type="button" class="btn btn-primary" onclick="handleBulkImport('append')">📥 Nhập thêm vào danh sách</button>
+          <button type="button" class="btn btn-danger" onclick="handleBulkImport('replace')">🔄 Thay thế toàn bộ danh sách</button>
+          <button type="button" class="btn btn-secondary" onclick="normalizeBulkTextarea()">✨ Chuẩn hóa định dạng</button>
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('bulkInputText').value = ''">🧹 Xóa ô nhập</button>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--border); margin: 20px 0;" />
+
+        <h3 style="font-size: 1.05rem; margin-bottom: 12px;">➕ Thêm từng từ đơn lẻ</h3>
+        <form id="addVocabForm" onsubmit="handleAddNewVocab(event)">
+          <div class="form-group">
+            <label for="newWord">Từ vựng tiếng Anh:</label>
+            <input type="text" id="newWord" class="form-control" placeholder="Ví dụ: Greeting" required />
+          </div>
+          <div class="form-group">
+            <label for="newMeaning">Nghĩa tiếng Việt:</label>
+            <input type="text" id="newMeaning" class="form-control" placeholder="Ví dụ: Chào hỏi" required />
+          </div>
+          <button type="submit" class="btn btn-primary">➕ Thêm từ này</button>
+        </form>
+
+        <hr style="border: 0; border-top: 1px solid var(--border); margin: 30px 0;" />
+
+        <h3 style="font-size: 1.05rem; margin-bottom: 12px;">📁 Sao lưu & Phục hồi</h3>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary" onclick="exportCustomData()">📤 Xuất file JSON</button>
+          <label class="btn btn-secondary" style="cursor: pointer; margin: 0;">
+            📥 Nhập file JSON <input type="file" id="importJsonFile" accept=".json" style="display: none;" onchange="importJsonData(event)" />
+          </label>
+          <button type="button" class="btn btn-secondary" onclick="clearCustomVocab()">🗑️ Xóa từ tự thêm</button>
+          <button type="button" class="btn btn-danger" onclick="clearAllVocabulary()">🗑️ Xóa toàn bộ danh sách</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script>
+    let vocabularyList = [];
+    let customVocabulary = [];
+    let idSeed = 0;
+
+    function generateId() {
+      idSeed = (idSeed + 1) % 1000;
+      return Date.now() * 1000 + idSeed;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getAllVocabulary() {
+      return [...vocabularyList, ...customVocabulary];
+    }
+
+    let appState = {
+      theme: "light",
+      streak: 1,
+      lastActiveDate: new Date().toDateString(),
+      missedWordIds: [],
+    };
+
+    function updateNavCounts() {
+      const total = getAllVocabulary().length;
+      const navTotal = document.getElementById("totalVocabCount");
+      const badgeTotal = document.getElementById("totalVocabCountBadge");
+      if (navTotal) navTotal.textContent = total;
+      if (badgeTotal) badgeTotal.textContent = total;
+    }
+
+    function loadState() {
+      const saved = localStorage.getItem("vocab_app_state_v5");
+      if (saved) {
+        try { appState = { ...appState, ...JSON.parse(saved) }; } catch (e) {}
+      }
+      const savedCustom = localStorage.getItem("vocab_app_custom_v5");
+      if (savedCustom) {
+        try {
+          const parsed = JSON.parse(savedCustom);
+          if (Array.isArray(parsed)) customVocabulary = parsed;
+        } catch (e) {}
+      }
+      const savedDefault = localStorage.getItem("vocab_app_default_v5");
+      if (savedDefault) {
+        try {
+          const parsed = JSON.parse(savedDefault);
+          if (Array.isArray(parsed)) vocabularyList = parsed;
+        } catch (e) {}
+      } else {
+        vocabularyList = [
+          { id: 1, topic: "Mặc định", word: "Greeting", meaning: "Chào hỏi" },
+          { id: 2, topic: "Mặc định", word: "Welcome", meaning: "Chào mừng" },
+          { id: 3, topic: "Mặc định", word: "Practice", meaning: "Luyện tập" },
+          { id: 4, topic: "Mặc định", word: "Knowledge", meaning: "Kiến thức" }
+        ];
+      }
+
+      let repaired = false;
+      const repairList = (list) => list.map(item => {
+        if (!item || !item.word || !item.meaning) return item;
+        const fixed = rebalanceWordAndMeaning(item.word, item.meaning);
+        if (fixed.word !== item.word || fixed.meaning !== item.meaning) {
+          repaired = true;
+          return { ...item, word: fixed.word, meaning: fixed.meaning };
+        }
+        return item;
+      });
+      vocabularyList = repairList(vocabularyList);
+      customVocabulary = repairList(customVocabulary);
+      if (repaired) saveState();
+
+      const today = new Date().toDateString();
+      if (appState.lastActiveDate !== today) {
+        appState.streak += 1;
+        appState.lastActiveDate = today;
+        saveState();
+      }
+      document.getElementById("streakBadge").textContent = `🔥 Chuỗi: ${appState.streak} ngày`;
+      if (appState.theme === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+        document.getElementById("themeToggleBtn").textContent = "☀️";
+      }
+      updateMissedBadge();
+      updateTopicChips();
+      updateNavCounts();
+      renderVocabTable();
+      switchView(currentViewId);
+    }
+
+    function saveState() {
+      localStorage.setItem("vocab_app_state_v5", JSON.stringify(appState));
+      localStorage.setItem("vocab_app_custom_v5", JSON.stringify(customVocabulary));
+      localStorage.setItem("vocab_app_default_v5", JSON.stringify(vocabularyList));
+      updateMissedBadge();
+      updateTopicChips();
+      updateNavCounts();
+    }
+
+    function showToast(msg) {
+      const stack = document.getElementById("toastStack");
+      if (!stack) return;
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.textContent = msg;
+      stack.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    }
+
+    function playAudio(text) {
+      if (!text || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const spokenText = String(text).replace(/\s+[-–—/]\s+/g, ", ");
+      const utterance = new SpeechSynthesisUtterance(spokenText);
+      utterance.lang = "en-US";
+      utterance.rate = 0.9;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme");
+      const next = current === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      appState.theme = next;
+      document.getElementById("themeToggleBtn").textContent = next === "dark" ? "☀️" : "🌙";
+      saveState();
+    });
+
+    const navTabs = document.querySelectorAll(".nav-tab");
+    const viewSections = document.querySelectorAll(".view-section");
+
+    navTabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        const targetId = tab.getAttribute("data-target");
+        switchView(targetId);
+      });
+    });
+
+    let currentViewId = "viewQuiz";
+    function switchView(viewId) {
+      currentViewId = viewId;
+      viewSections.forEach(sec => sec.classList.add("hidden"));
+      document.getElementById(viewId).classList.remove("hidden");
+      navTabs.forEach(t => {
+        t.classList.toggle("active", t.getAttribute("data-target") === viewId);
+      });
+      if (viewId === "viewQuiz") initQuiz();
+      if (viewId === "viewFlashcard") initFlashcard();
+      if (viewId === "viewSpelling") initSpelling();
+      if (viewId === "viewMissed") renderMissedTable();
+      if (viewId === "viewList") renderVocabTable();
+    }
+
+    let selectedTopic = "all";
+    function updateTopicChips() {
+      const selector = document.getElementById("homeTopicSelector");
+      const allVocab = getAllVocabulary();
+      const topics = [...new Set(allVocab.map(i => i.topic || "Chung"))];
+      if (selectedTopic !== "all" && !topics.includes(selectedTopic)) {
+        selectedTopic = "all";
+      }
+
+      selector.innerHTML = "";
+      const allBtn = document.createElement("button");
+      allBtn.type = "button";
+      allBtn.className = `topic-chip ${selectedTopic === "all" ? "active" : ""}`;
+      allBtn.textContent = `🌐 Tất cả (${allVocab.length})`;
+      allBtn.onclick = () => selectTopic("all", allBtn);
+      selector.appendChild(allBtn);
+
+      topics.forEach(t => {
+        const count = allVocab.filter(i => (i.topic || "Chung") === t).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `topic-chip ${selectedTopic === t ? "active" : ""}`;
+        btn.textContent = `📁 ${t} (${count})`;
+        btn.onclick = () => selectTopic(t, btn);
+        selector.appendChild(btn);
+      });
+    }
+
+    function selectTopic(topic, el) {
+      selectedTopic = topic;
+      document.querySelectorAll(".topic-chip").forEach(c => c.classList.remove("active"));
+      el.classList.add("active");
+      showToast(`Đã chọn chủ đề: ${topic === "all" ? "Tất cả" : topic}`);
+      if (currentViewId === "viewQuiz") initQuiz();
+      if (currentViewId === "viewFlashcard") initFlashcard();
+      if (currentViewId === "viewSpelling") initSpelling();
+    }
+
+    function getFilteredVocab() {
+      const all = getAllVocabulary();
+      if (selectedTopic === "all") return all;
+      return all.filter(i => (i.topic || "Chung") === selectedTopic);
+    }
+
+    // ================= QUIZ =================
+    let quizQuestions = [], quizIndex = 0, quizScore = 0, currentQuizItem = null;
+    function initQuiz(customList = null) {
+      const source = customList || getFilteredVocab();
+      if (source.length === 0) {
+        showToast("Không có từ vựng để kiểm tra!");
+        document.getElementById("quizProgressText").textContent = "0 / 0";
+        document.getElementById("quizScoreText").textContent = "Điểm: 0";
+        document.getElementById("quizProgressBar").style.width = "0%";
+        document.getElementById("quizQuestionBox").innerHTML = `<div style="color:var(--text-muted); font-size:1rem;">Chưa có từ vựng trong chủ đề này. Hãy thêm từ mới hoặc chọn chủ đề khác.</div>`;
+        document.getElementById("quizOptionsGrid").innerHTML = "";
+        document.getElementById("quizFeedbackArea").innerHTML = "";
+        document.getElementById("quizNextBtn").classList.add("hidden");
+        return;
+      }
+      quizQuestions = [...source].sort(() => Math.random() - 0.5).slice(0, 10);
+      quizIndex = 0; quizScore = 0;
+      loadQuizQuestion();
+    }
+
+    function loadQuizQuestion() {
+      if (quizIndex >= quizQuestions.length) { finishQuiz(); return; }
+      currentQuizItem = quizQuestions[quizIndex];
+      document.getElementById("quizProgressText").textContent = `Câu ${quizIndex + 1} / ${quizQuestions.length}`;
+      document.getElementById("quizScoreText").textContent = `Điểm: ${quizScore}`;
+      document.getElementById("quizProgressBar").style.width = `${(quizIndex / quizQuestions.length) * 100}%`;
+      document.getElementById("quizFeedbackArea").innerHTML = "";
+      document.getElementById("quizNextBtn").classList.add("hidden");
+
+      const qBox = document.getElementById("quizQuestionBox");
+      qBox.innerHTML = `
+        <div>Nghĩa là gì?</div>
+        <div style="font-size: 1.6rem; color: var(--primary);">${escapeHtml(currentQuizItem.meaning)}</div>
+      `;
+      const audioBtn = document.createElement("button");
+      audioBtn.type = "button";
+      audioBtn.className = "audio-prompt-btn";
+      audioBtn.textContent = "🔊 Nghe từ gợi ý";
+      audioBtn.onclick = () => playAudio(currentQuizItem.word);
+      qBox.appendChild(audioBtn);
+
+      const allWords = [...new Set(getAllVocabulary().map(i => i.word))];
+      const wrongs = allWords.filter(w => w !== currentQuizItem.word).sort(() => Math.random() - 0.5).slice(0, 3);
+      const opts = [...wrongs, currentQuizItem.word].sort(() => Math.random() - 0.5);
+
+      const grid = document.getElementById("quizOptionsGrid");
+      grid.innerHTML = "";
+      opts.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option-btn";
+        btn.textContent = opt;
+        btn.onclick = () => selectQuizAnswer(opt, btn);
+        grid.appendChild(btn);
+      });
+    }
+
+    function selectQuizAnswer(selectedOpt, btnEl) {
+      document.querySelectorAll("#quizOptionsGrid .option-btn").forEach(b => b.disabled = true);
+      const fb = document.getElementById("quizFeedbackArea");
+      if (selectedOpt === currentQuizItem.word) {
+        btnEl.classList.add("correct");
+        fb.className = "feedback-box correct";
+        fb.innerHTML = `✅ Chính xác!`;
+        quizScore += 10;
+        document.getElementById("quizScoreText").textContent = `Điểm: ${quizScore}`;
+      } else {
+        btnEl.classList.add("incorrect");
+        document.querySelectorAll("#quizOptionsGrid .option-btn").forEach(b => {
+          if (b.textContent === currentQuizItem.word) b.classList.add("correct");
+        });
+        fb.className = "feedback-box incorrect";
+        fb.innerHTML = `❌ Đáp án đúng: <strong>${escapeHtml(currentQuizItem.word)}</strong>`;
+        if (!appState.missedWordIds.includes(currentQuizItem.id)) {
+          appState.missedWordIds.push(currentQuizItem.id);
+          saveState();
+        }
+      }
+      document.getElementById("quizNextBtn").classList.remove("hidden");
+    }
+
+    function nextQuizQuestion() { quizIndex++; loadQuizQuestion(); }
+    function finishQuiz() {
+      document.getElementById("quizProgressBar").style.width = "100%";
+      document.getElementById("quizScoreText").textContent = `Điểm: ${quizScore}`;
+      document.getElementById("quizFeedbackArea").innerHTML = "";
+      document.getElementById("quizNextBtn").classList.add("hidden");
+      document.getElementById("quizQuestionBox").innerHTML = `
+        <div style="font-size: 1.8rem; margin-bottom: 8px;">🎉 Hoàn thành!</div>
+        <div style="font-size: 1.2rem; color: var(--primary); margin-bottom: 16px;">Tổng điểm: ${quizScore} / ${quizQuestions.length * 10}</div>
+        <button type="button" class="btn btn-primary" onclick="initQuiz()">Làm bài mới</button>
+      `;
+      document.getElementById("quizOptionsGrid").innerHTML = "";
+    }
+
+    // ================= FLASHCARD =================
+    let fcList = [], fcIndex = 0, currentFcItem = null;
+    function initFlashcard() {
+      fcList = [...getFilteredVocab()];
+      fcIndex = 0;
+      loadFlashcard();
+    }
+    function loadFlashcard() {
+      if (fcList.length === 0) {
+        currentFcItem = null;
+        document.getElementById("fcProgressText").textContent = "Thẻ 0 / 0";
+        document.getElementById("fcWord").textContent = "Chưa có từ vựng";
+        document.getElementById("fcMeaning").textContent = "Hãy thêm từ mới";
+        document.getElementById("fcTopic").textContent = "";
+        return;
+      }
+      currentFcItem = fcList[fcIndex];
+      document.getElementById("fcProgressText").textContent = `Thẻ ${fcIndex + 1} / ${fcList.length}`;
+      document.getElementById("fcWord").textContent = currentFcItem.word;
+      document.getElementById("fcMeaning").textContent = currentFcItem.meaning;
+      document.getElementById("fcTopic").textContent = `Chủ đề: ${currentFcItem.topic || "Chung"}`;
+      document.getElementById("flashcardInner").classList.remove("flipped");
+    }
+    function flipFlashcard() { document.getElementById("flashcardInner").classList.toggle("flipped"); }
+    function nextFlashcard() { if (fcList.length === 0) return; fcIndex = (fcIndex + 1) % fcList.length; loadFlashcard(); }
+    function prevFlashcard() { if (fcList.length === 0) return; fcIndex = (fcIndex - 1 + fcList.length) % fcList.length; loadFlashcard(); }
+
+    // ================= SPELLING =================
+    let spellList = [], spellIndex = 0, spellScore = 0, currentSpellItem = null, spellLocked = false;
+    function initSpelling() {
+      const source = getFilteredVocab();
+      if (source.length === 0) {
+        currentSpellItem = null;
+        document.getElementById("spellProgressText").textContent = "Câu 0 / 0";
+        document.getElementById("spellScoreText").textContent = "Điểm: 0";
+        document.getElementById("spellProgressBar").style.width = "0%";
+        document.getElementById("spellMeaningPrompt").textContent = "Chưa có từ vựng trong chủ đề này";
+        document.getElementById("spellInput").style.display = "none";
+        document.getElementById("spellFeedbackArea").innerHTML = "";
+        return;
+      }
+      spellList = [...source].sort(() => Math.random() - 0.5).slice(0, 10);
+      spellIndex = 0; spellScore = 0; spellLocked = false;
+      loadSpellingQuestion();
+    }
+    function loadSpellingQuestion() {
+      if (spellIndex >= spellList.length) {
+        document.getElementById("spellProgressBar").style.width = "100%";
+        document.getElementById("spellScoreText").textContent = `Điểm: ${spellScore}`;
+        document.getElementById("spellMeaningPrompt").textContent = `🎉 Hoàn thành luyện gõ! (${spellScore} / ${spellList.length * 10} điểm)`;
+        document.getElementById("spellInput").style.display = "none";
+        document.getElementById("spellFeedbackArea").innerHTML = `<button type="button" class="btn btn-primary" onclick="initSpelling()">Làm lại</button>`;
+        return;
+      }
+      spellLocked = false;
+      currentSpellItem = spellList[spellIndex];
+      document.getElementById("spellProgressText").textContent = `Câu ${spellIndex + 1} / ${spellList.length}`;
+      document.getElementById("spellScoreText").textContent = `Điểm: ${spellScore}`;
+      document.getElementById("spellProgressBar").style.width = `${(spellIndex / spellList.length) * 100}%`;
+      document.getElementById("spellMeaningPrompt").textContent = currentSpellItem.meaning;
+      document.getElementById("spellInput").style.display = "block";
+      document.getElementById("spellInput").value = "";
+      document.getElementById("spellFeedbackArea").innerHTML = "";
+      document.getElementById("spellInput").focus();
+    }
+    function checkSpelling() {
+      if (!currentSpellItem || spellLocked) return;
+      spellLocked = true;
+      const val = document.getElementById("spellInput").value.trim().toLowerCase().replace(/\s+/g, " ");
+      const target = currentSpellItem.word.trim().toLowerCase().replace(/\s+/g, " ");
+      const norm = s => s.replace(/\s*[-–—/,]+\s*/g, " ").replace(/\s+/g, " ").trim();
+      const isCorrect = val === target || (/\s[-–—/]\s/.test(target) && norm(val) === norm(target));
+      const fb = document.getElementById("spellFeedbackArea");
+      if (isCorrect) {
+        fb.className = "feedback-box correct";
+        fb.innerHTML = `✅ Chính xác!`;
+        spellScore += 10;
+        document.getElementById("spellScoreText").textContent = `Điểm: ${spellScore}`;
+        setTimeout(() => { spellIndex++; loadSpellingQuestion(); }, 1000);
+      } else {
+        fb.className = "feedback-box incorrect";
+        fb.innerHTML = `❌ Đáp án đúng: <strong>${escapeHtml(currentSpellItem.word)}</strong>`;
+        if (!appState.missedWordIds.includes(currentSpellItem.id)) {
+          appState.missedWordIds.push(currentSpellItem.id);
+          saveState();
+        }
+        setTimeout(() => { spellIndex++; loadSpellingQuestion(); }, 1800);
+      }
+    }
+    document.getElementById("spellInput").addEventListener("keypress", (e) => { if (e.key === "Enter") checkSpelling(); });
+
+    // ================= MISSED & LIST =================
+    function updateMissedBadge() {
+      const count = appState.missedWordIds.length;
+      document.getElementById("missedCountBadge").textContent = count;
+      document.getElementById("missedTitleCount").textContent = count;
+    }
+    function renderMissedTable() {
+      updateMissedBadge();
+      const all = getAllVocabulary();
+      const missed = all.filter(i => appState.missedWordIds.includes(i.id));
+      const container = document.getElementById("missedTableContainer");
+      if (missed.length === 0) {
+        container.innerHTML = `<p style="color:var(--text-muted);">Chưa có từ sai!</p>`;
+        return;
+      }
+      let html = `<table class="vocab-table"><thead><tr><th>Từ vựng</th><th>Nghĩa</th><th>Xóa</th></tr></thead><tbody>`;
+      missed.forEach(i => {
+        html += `<tr><td><strong>${escapeHtml(i.word)}</strong></td><td>${escapeHtml(i.meaning)}</td><td><button type="button" class="btn btn-secondary" style="padding:4px 8px;" onclick="removeMissed(${i.id})">Xóa</button></td></tr>`;
+      });
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+    }
+    function removeMissed(id) { appState.missedWordIds = appState.missedWordIds.filter(i => i !== id); saveState(); renderMissedTable(); }
+    function clearMissedWords() { appState.missedWordIds = []; saveState(); renderMissedTable(); }
+    function startQuizWithMissed() {
+      const all = getAllVocabulary();
+      const missed = all.filter(i => appState.missedWordIds.includes(i.id));
+      if (missed.length === 0) { showToast("Chưa có từ sai để ôn!"); return; }
+      switchView("viewQuiz");
+      initQuiz(missed);
+    }
+
+    function renderVocabTable() {
+      const kw = (document.getElementById("vocabSearchInput")?.value || "").toLowerCase().trim();
+      const all = getAllVocabulary();
+      updateNavCounts();
+      const filtered = all.filter(i =>
+        i.word.toLowerCase().includes(kw) ||
+        i.meaning.toLowerCase().includes(kw) ||
+        (i.topic || "").toLowerCase().includes(kw)
+      );
+      const tbody = document.getElementById("vocabTableBody");
+      tbody.innerHTML = "";
+      filtered.forEach((i, idx) => {
+        const tr = document.createElement("tr");
+
+        const tdIdx = document.createElement("td");
+        tdIdx.textContent = idx + 1;
+
+        const tdWord = document.createElement("td");
+        const strong = document.createElement("strong");
+        strong.textContent = i.word;
+        tdWord.appendChild(strong);
+
+        const tdAudio = document.createElement("td");
+        const audioBtn = document.createElement("button");
+        audioBtn.type = "button";
+        audioBtn.className = "btn btn-secondary";
+        audioBtn.style.padding = "4px 8px";
+        audioBtn.textContent = "🔊";
+        audioBtn.onclick = () => playAudio(i.word);
+        tdAudio.appendChild(audioBtn);
+
+        const tdMeaning = document.createElement("td");
+        tdMeaning.textContent = i.meaning;
+
+        const tdTopic = document.createElement("td");
+        tdTopic.textContent = i.topic || "Chung";
+
+        const tdAction = document.createElement("td");
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-danger";
+        delBtn.style.padding = "4px 8px";
+        delBtn.textContent = "Xóa";
+        delBtn.onclick = () => deleteCustomVocab(i.id);
+        tdAction.appendChild(delBtn);
+
+        tr.append(tdIdx, tdWord, tdAudio, tdMeaning, tdTopic, tdAction);
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ================= SMART PARSER HELPERS =================
+    const HEADER_WORDS = new Set([
+      "stt", "no", "no.", "word", "words", "vocab", "vocabulary", "term", "terms",
+      "từ", "từ vựng", "meaning", "meanings", "nghĩa", "nghĩa tiếng việt",
+      "definition", "ipa", "phonetic", "pronunciation", "phiên âm", "phát âm", "pos",
+      "part of speech", "loại từ", "từ loại", "example", "ví dụ", "english", "vietnamese",
+      "v1", "v2", "v3", "infinitive", "base", "base form", "past", "past simple",
+      "past participle", "quá khứ", "phân từ", "nguyên mẫu", "nguyên thể"
+    ]);
+
+    function cleanSpaces(str) {
+      return String(str || "").replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
+    }
+
+    function hasVietnameseChars(str) {
+      return /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i.test(str || "");
+    }
+
+    function isIndexToken(str) {
+      return /^\d+[.):-]?$/.test(cleanSpaces(str));
+    }
+
+    function isPosTag(str) {
+      return /^\(?(n|v|adj|adv|prep|conj|pron|det|n\/v|v\/n|phr\.?v|idm|noun|verb)\.?\)?$/i.test(cleanSpaces(str));
+    }
+
+    function isPhoneticOrPosToken(str) {
+      const s = cleanSpaces(str);
+      if (!s) return true;
+      if (/^[/\[].*[/\]]$/.test(s)) return true;
+      return isPosTag(s);
+    }
+
+    function isHeaderText(str) {
+      const s = cleanSpaces(str).toLowerCase().replace(/[:*#]/g, "").trim();
+      return HEADER_WORDS.has(s);
+    }
+
+    function isHeaderRow(word, meaning) {
+      if (!word || !meaning) return true;
+      if (isHeaderText(word) || isHeaderText(meaning)) return true;
+      if (isIndexToken(word)) return true;
+      return false;
+    }
+
+    function stripLeadingNumbering(line) {
+      return String(line || "")
+        .replace(/^\s*(?:[¢°©®™§¤◊♦▪▫■□●○◌◎►▸▹▻✓✔✗✘•·~_|\\/\[\]{}<>«»£€¥*+]+\s*)+/, "")
+        .replace(/^\s*(?:\d+[.)]\s+|\d+\s*[-–:]\s+(?=[A-Za-z])|[\[(]\d+[\])]\s+|[•●▪◦►✓+*-]\s+)/, "")
+        .replace(/^\s*(?:[¢°©®™§¤◊♦▪▫■□●○◌◎►▸▹▻✓✔✗✘•·~_|\\/\[\]{}<>«»£€¥*+]+\s*)+/, "")
+        .trim();
+    }
+
+    function cleanEnglishWord(raw) {
+      return cleanSpaces(raw)
+        .replace(/^[¢°©®™§¤◊♦▪▫■□●○◌◎►▸▹▻✓✔✗✘•·~_|\\/\[\]{}<>«»£€¥*+'"‘’“”`´:;\s]+/, "")
+        .replace(/\s*[/\[][^/\]]+[/\]]\s*/g, " ")
+        .replace(/[\s:：=;|→\-–—'‘’"“”`´•·]+$/, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function cleanMeaningNoise(raw) {
+      let s = cleanSpaces(raw)
+        .replace(/^[\s:：\-–—=→>'"‘’“”`´•·.,;|\\/]+/, "")
+        .replace(/\s*[¢°©®™§¤◊♦▪▫■□●○◌◎►▸▹▻✓✔✗✘•·~_|\\/\[\]{}<>«»£€¥:：;]+$/g, "")
+        .trim();
+
+      // Loại bỏ ký tự icon nhiễu do OCR dính ở cuối nghĩa tiếng Việt (ví dụ: "nữ tinh Vs", "thực tế L", "i A")
+      if (hasVietnameseChars(s)) {
+        const words = s.split(/\s+/);
+        while (words.length >= 2) {
+          const last = words[words.length - 1];
+          const prev = words[words.length - 2].toLowerCase();
+          const isClassifier = /^(loại|hạng|nhóm|mức|cấp|bậc|khu|tòa|dãy|phòng|đường|phần|chữ|âm|nốt|câu|điểm|vitamin|máu)$/i.test(prev);
+          if (!isClassifier && (/^[B-DF-HJ-NP-TV-Z]$/.test(last) || /^(Vs|Ii|Il|lI)$/.test(last))) {
+            words.pop();
+          } else {
+            break;
+          }
+        }
+        s = words.join(" ").trim();
+      }
+      return s;
+    }
+
+    function isValidVocabPair(word, meaning) {
+      if (!word || !meaning) return false;
+      if (isHeaderRow(word, meaning)) return false;
+      if (word.toLowerCase() === meaning.toLowerCase()) return false;
+      if (!/[A-Za-zÀ-ỹ]/.test(word) || !/[A-Za-zÀ-ỹ]/.test(meaning)) return false;
+
+      // Loại bỏ dòng tiêu đề viết hoa toàn bộ dính ký tự nhiễu OCR ở cuối (ví dụ: "ADJECTIVES TO DESCRIBE ART - i A")
+      const wordCount = word.split(/\s+/).length;
+      const isAllCapsHeading = wordCount >= 3 && word === word.toUpperCase() && /[A-Z]/.test(word);
+      if (isAllCapsHeading && !hasVietnameseChars(meaning)) return false;
+
+      // Loại bỏ nghĩa chỉ toàn mảnh nhiễu 1-2 ký tự không dấu (ví dụ: "i A", "L", "Vs")
+      if (!hasVietnameseChars(meaning)) {
+        const mTokens = meaning.split(/\s+/).filter(Boolean);
+        if (mTokens.every(t => t.length <= 1)) return false;
+        if (meaning.length <= 2 && !/^(đi|ở|xe|bị|bò|gà|cá|ba|mẹ|la|ha|ra|vô|tư|số)$/i.test(meaning)) return false;
+      }
+
+      return true;
+    }
+
+    function extractTrailingPosFromWord(rawWord, rawMeaning) {
+      let word = cleanEnglishWord(rawWord);
+      let meaning = cleanMeaningNoise(rawMeaning);
+      const posMatch = word.match(/\s+\(((?:n|v|adj|adv|prep|conj|pron|det|n\/v|v\/n|phr\.?\s*v|idm)\.?)\)$/i);
+      if (posMatch) {
+        word = word.slice(0, posMatch.index).trim();
+        const tag = `(${posMatch[1].toLowerCase().replace(/\s+/g, "")})`;
+        if (meaning && !meaning.toLowerCase().startsWith(tag)) {
+          meaning = `${tag} ${meaning}`;
+        }
+      }
+      return { word, meaning };
+    }
+
+    function isShortEnglishForm(str) {
+      const s = cleanSpaces(str);
+      return /^[A-Za-z][A-Za-z'’/() -]{0,24}$/.test(s) && !hasVietnameseChars(s) && s.split(/\s+/).length <= 2;
+    }
+
+    function rebalanceWordAndMeaning(rawWord, rawMeaning) {
+      let word = cleanEnglishWord(stripLeadingNumbering(rawWord));
+      let meaning = cleanMeaningNoise(rawMeaning);
+      if (!word || !meaning) return { word, meaning };
+
+      // Xử lý trường hợp như word="Sink", meaning="sank - sunk - Chìm"
+      const mParts = meaning.split(/\s+[-–—]\s+/).map(cleanSpaces).filter(Boolean);
+      if (mParts.length >= 2) {
+        const firstVnIdx = mParts.findIndex(p => hasVietnameseChars(p));
+        if (firstVnIdx >= 1) {
+          const prefixSegs = mParts.slice(0, firstVnIdx);
+          if (prefixSegs.every(isShortEnglishForm)) {
+            word = cleanSpaces(`${word} - ${prefixSegs.join(" - ")}`);
+            meaning = mParts.slice(firstVnIdx).join(" - ");
+          }
+        }
+      }
+
+      return extractTrailingPosFromWord(word, meaning);
+    }
+
+    function splitRowIntoSubRows(rawCells) {
+      const cells = rawCells.map(cleanSpaces).filter(Boolean);
+      if (cells.length >= 6 && isIndexToken(cells[0])) {
+        const splitAt = cells.findIndex((c, idx) =>
+          idx >= 3 && idx <= cells.length - 3 && isIndexToken(c) && !isIndexToken(cells[idx - 1])
+        );
+        if (splitAt !== -1) {
+          return [...splitRowIntoSubRows(cells.slice(0, splitAt)), ...splitRowIntoSubRows(cells.slice(splitAt))];
+        }
+      }
+      return [cells];
+    }
+
+    function pickPairsFromRowCells(rawCells) {
+      const subRows = splitRowIntoSubRows(rawCells);
+      const pairs = [];
+      subRows.forEach(cells => {
+        const pair = pickSinglePairFromCells(cells);
+        if (pair) pairs.push(pair);
+      });
+      return pairs;
+    }
+
+    function pickSinglePairFromCells(rawCells) {
+      const cells = rawCells.map(cleanSpaces).filter(Boolean);
+      if (cells.length < 2) return null;
+
+      let startIdx = 0;
+      if (isIndexToken(cells[0])) startIdx = 1;
+      const rem = cells.slice(startIdx);
+      if (rem.length < 2) return null;
+
+      // Tìm ô đầu tiên chứa tiếng Việt có dấu (tránh lấy nhầm cột Example tiếng Anh ở cuối bảng)
+      let meaningIdx = rem.findIndex((c, idx) => idx >= 1 && hasVietnameseChars(c));
+      if (meaningIdx === -1) {
+        meaningIdx = rem.length - 1;
+      }
+
+      const prefixCells = rem.slice(0, meaningIdx);
+      const posTags = [];
+      const englishParts = [];
+      prefixCells.forEach(c => {
+        if (/^[/\[].*[/\]]$/.test(c)) return; // bỏ IPA
+        if (isPosTag(c)) {
+          const cleanTag = c.replace(/[()]/g, "").toLowerCase();
+          posTags.push(`(${cleanTag})`);
+          return;
+        }
+        const cleaned = cleanEnglishWord(stripLeadingNumbering(c));
+        if (cleaned) englishParts.push(cleaned);
+      });
+
+      if (englishParts.length === 0) return null;
+
+      let rawWord = englishParts.join(" - ");
+      let rawMeaning = rem[meaningIdx];
+      if (posTags.length > 0 && !rawMeaning.toLowerCase().startsWith(posTags[0])) {
+        rawMeaning = `${posTags[0]} ${rawMeaning}`;
+      }
+
+      const { word, meaning } = rebalanceWordAndMeaning(rawWord, rawMeaning);
+      if (!isValidVocabPair(word, meaning)) return null;
+      return `${word} - ${meaning}`;
+    }
+
+    function pickWordAndMeaningFromCells(rawCells) {
+      return pickSinglePairFromCells(rawCells);
+    }
+
+    function splitDashSegmentsSmart(line) {
+      const segs = line.split(/\s+[-–—]\s+/).map(cleanSpaces).filter(Boolean);
+      if (segs.length < 2) return null;
+
+      if (segs.length === 2) {
+        return { rawWord: segs[0], rawMeaning: segs[1] };
+      }
+
+      // 3+ đoạn ngăn cách bởi " - ": ưu tiên tách tại đoạn đầu tiên có chữ tiếng Việt
+      const firstVnIdx = segs.findIndex((s, idx) => idx >= 1 && hasVietnameseChars(s));
+      if (firstVnIdx >= 1) {
+        return {
+          rawWord: segs.slice(0, firstVnIdx).join(" - "),
+          rawMeaning: segs.slice(firstVnIdx).join(" - ")
+        };
+      }
+
+      // Nếu không có dấu tiếng Việt (ví dụ: "Sink - sank - sunk - Chim"), kiểm tra nếu các đoạn đầu là dạng từ đơn ngắn
+      const prefixAllShort = segs.slice(0, -1).every(isShortEnglishForm);
+      if (prefixAllShort) {
+        return {
+          rawWord: segs.slice(0, -1).join(" - "),
+          rawMeaning: segs[segs.length - 1]
+        };
+      }
+
+      return {
+        rawWord: segs[0],
+        rawMeaning: segs.slice(1).join(" - ")
+      };
+    }
+
+    function parseVocabLine(rawLine) {
+      let line = cleanSpaces(rawLine);
+      if (!line) return null;
+      line = stripLeadingNumbering(line);
+      if (!line) return null;
+
+      if (/^(stt|no\.?|word|vocabulary|từ vựng|meaning|nghĩa|v1|infinitive)\b/i.test(line) && !/[-–—:\t|=→]/.test(line)) {
+        return null;
+      }
+
+      const finalize = (rawWord, rawMeaning) => {
+        const { word, meaning } = rebalanceWordAndMeaning(rawWord, rawMeaning);
+        if (isValidVocabPair(word, meaning)) {
+          return { word, meaning };
+        }
+        return null;
+      };
+
+      // 1. Dạng bảng tab hoặc |
+      if (line.includes("\t") || line.includes("|")) {
+        const sep = line.includes("\t") ? "\t" : "|";
+        const cellPair = pickSinglePairFromCells(line.split(sep));
+        if (cellPair) {
+          const splitRes = splitDashSegmentsSmart(cellPair);
+          if (splitRes) return finalize(splitRes.rawWord, splitRes.rawMeaning);
+        }
+      }
+
+      // 2. Dạng nhiều đoạn ngăn cách bởi " - ", " – ", " — " (hỗ trợ V1 - V2 - V3 - Nghĩa)
+      if (/\s+[-–—]\s+/.test(line)) {
+        const splitRes = splitDashSegmentsSmart(line);
+        if (splitRes) {
+          const res = finalize(splitRes.rawWord, splitRes.rawMeaning);
+          if (res) return res;
+        }
+      }
+
+      // 3. Các dấu phân cách phổ biến khác (:, ;, =, ->, =>, →, nhiều khoảng trắng, dấu chấm/gạch chân kéo dài)
+      const patterns = [
+        /^(.+?)\s*(?:=>|->|→|=)\s*(.+)$/,
+        /^(.+?)\s*[:：](?!\/\/)\s*(.+)$/,
+        /^(.+?)\s*;\s+(.+)$/,
+        /^(.+?)\s*[._]{3,}\s*(.+)$/,
+        /^(.+?)\s{2,}(.+)$/,
+        /^([A-Za-z0-9'’\s()./-]+?)\s*[-–—:]\s*([àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ].*)$/
+      ];
+
+      for (const regex of patterns) {
+        const match = line.match(regex);
+        if (match) {
+          const res = finalize(match[1], match[2]);
+          if (res) return res;
+        }
+      }
+
+      // 4. Dạng không có dấu gạch (ví dụ: "Brake /breɪk/ phanh xe" hoặc "Accelerate (v) tăng tốc")
+      const ipaOrPosMatch = line.match(/^([A-Za-z0-9'’\s-]+?)\s+(?:[/\[][^/\]]+[/\]]|\((?:n|v|adj|adv|prep|conj|pron|det|n\/v|v\/n)\.?\))\s+(.+)$/i);
+      if (ipaOrPosMatch) {
+        const posCapture = line.match(/\(((?:n|v|adj|adv|prep|conj|pron|det|n\/v|v\/n)\.?)\)/i);
+        const meaningText = posCapture ? `(${posCapture[1].toLowerCase()}) ${ipaOrPosMatch[2]}` : ipaOrPosMatch[2];
+        const res = finalize(ipaOrPosMatch[1], meaningText);
+        if (res) return res;
+      }
+
+      // 5. Dạng chuyển tiếp trực tiếp từ tiếng Anh sang tiếng Việt có dấu bằng 1 dấu cách
+      const tokens = line.split(/\s+/);
+      const vnTokIdx = tokens.findIndex((t, idx) => idx >= 1 && hasVietnameseChars(t) && !/^[/\[].*[/\]]$/.test(t));
+      if (vnTokIdx >= 1) {
+        const engPart = tokens.slice(0, vnTokIdx).join(" ");
+        const vnPart = tokens.slice(vnTokIdx).join(" ");
+        if (/^[A-Za-z0-9'’\s()/.-]+$/.test(cleanEnglishWord(engPart))) {
+          const res = finalize(engPart, vnPart);
+          if (res) return res;
+        }
+      }
+
+      return null;
+    }
+
+    function extractPairsFromLines(rawLines) {
+      const results = [];
+      const seen = new Set();
+      const pushUnique = (pairStr) => {
+        const key = pairStr.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          results.push(pairStr);
+        }
+      };
+
+      rawLines.forEach(line => {
+        const trimmed = cleanSpaces(line);
+        if (!trimmed) return;
+
+        if (line.includes("|") || line.includes("\t")) {
+          const splitChar = line.includes("\t") ? "\t" : "|";
+          const cellPairs = pickPairsFromRowCells(line.split(splitChar));
+          if (cellPairs.length > 0) {
+            cellPairs.forEach(pushUnique);
+            return;
+          }
+        }
+
+        const parsed = parseVocabLine(trimmed);
+        if (parsed) {
+          pushUnique(`${parsed.word} - ${parsed.meaning}`);
+        } else if (results.length > 0 && /^[a-zàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ,;]/i.test(trimmed) && hasVietnameseChars(trimmed) && !isHeaderText(trimmed)) {
+          // Nối dòng nghĩa tiếng Việt bị ngắt xuống dòng kế tiếp
+          const last = results[results.length - 1];
+          seen.delete(last.toLowerCase());
+          const merged = `${last} ${trimmed}`;
+          results[results.length - 1] = merged;
+          seen.add(merged.toLowerCase());
+        }
+      });
+      return results;
+    }
+
+    let lastAutoTopic = "";
+    function isGarbageFilename(base) {
+      if (!base) return true;
+      if (/[0-9a-f]{12,}/i.test(base) || /\d{7,}/.test(base)) return true;
+      if (/^(img|image|photo|pic|screenshot|screen|capture|z\d+|received|download|untitled)[_\s-]*\d*$/i.test(base)) return true;
+      const digits = (base.match(/\d/g) || []).length;
+      if (base.length >= 12 && digits / base.length > 0.45) return true;
+      return false;
+    }
+
+    function setAutoTopic(topicText) {
+      const input = document.getElementById("importTopicInput");
+      if (!input) return;
+      const current = input.value.trim();
+      if (current && current !== lastAutoTopic) return;
+      input.value = topicText;
+      lastAutoTopic = topicText;
+    }
+
+    function suggestTopicFromFilename(filename) {
+      const base = filename.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+      if (base && !isGarbageFilename(base)) {
+        setAutoTopic(base);
+      } else {
+        const input = document.getElementById("importTopicInput");
+        if (input && input.value.trim() === lastAutoTopic) {
+          input.value = "";
+          lastAutoTopic = "";
+        }
+      }
+    }
+
+    function detectOcrHeadingTopic(rawLines) {
+      for (const raw of rawLines.slice(0, 4)) {
+        const cleaned = cleanSpaces(stripLeadingNumbering(raw))
+          .replace(/[¢°©®™§¤•·~_|\\/\[\]{}<>«»£€¥]+/g, "")
+          .replace(/\s*[:;,\-–—]*\s+(?:[A-Za-z0-9]{1,2}\s+)*[A-Za-z0-9]{1,2}$/, "")
+          .replace(/[:;,\-–—.]+$/, "")
+          .trim();
+        const words = cleaned.split(/\s+/).filter(Boolean);
+        if (words.length >= 2 && words.length <= 8 && cleaned === cleaned.toUpperCase() && /[A-Z]{3,}/.test(cleaned) && !hasVietnameseChars(cleaned)) {
+          setAutoTopic(cleaned);
+          return;
+        }
+      }
+    }
+
+    // ================= PARSER (WORD / PDF / TXT / OCR) =================
+    async function parseDocxFile(file) {
+      if (typeof mammoth === "undefined") {
+        throw new Error("Thư viện đọc Word (mammoth.js) chưa được tải. Vui lòng kiểm tra kết nối mạng.");
+      }
+      const arrayBuffer = await file.arrayBuffer();
+      const res = await mammoth.convertToHtml({ arrayBuffer });
+      const doc = new DOMParser().parseFromString(res.value, "text/html");
+      const extracted = [];
+      const seen = new Set();
+
+      doc.querySelectorAll("table tr").forEach(row => {
+        const cells = Array.from(row.querySelectorAll("td, th")).map(c => c.textContent);
+        pickPairsFromRowCells(cells).forEach(pair => {
+          if (!seen.has(pair.toLowerCase())) {
+            seen.add(pair.toLowerCase());
+            extracted.push(pair);
+          }
+        });
+      });
+
+      const rawLines = [];
+      doc.querySelectorAll("p, li").forEach(el => {
+        if (el.closest("table")) return;
+        const text = el.textContent;
+        if (text && text.trim()) {
+          text.split(/\r?\n/).forEach(l => rawLines.push(l));
+        }
+      });
+      if (rawLines.length > 0) {
+        extractPairsFromLines(rawLines).forEach(pair => {
+          if (!seen.has(pair.toLowerCase())) {
+            seen.add(pair.toLowerCase());
+            extracted.push(pair);
+          }
+        });
+      }
+
+      return extracted;
+    }
+
+    function groupPdfItemsIntoRows(items) {
+      const sorted = items
+        .filter(it => it.str && it.str.trim())
+        .map(it => ({
+          str: it.str,
+          x: it.transform[4],
+          y: it.transform[5],
+          width: it.width || 0,
+          height: Math.abs(it.transform[3]) || Math.abs(it.transform[0]) || 10
+        }))
+        .sort((a, b) => b.y - a.y || a.x - b.x);
+
+      const rows = [];
+      sorted.forEach(item => {
+        const tolerance = Math.max(4, item.height * 0.45);
+        let targetRow = rows.find(r => Math.abs(r.y - item.y) <= tolerance);
+        if (!targetRow) {
+          targetRow = { y: item.y, items: [] };
+          rows.push(targetRow);
+        }
+        targetRow.items.push(item);
+      });
+
+      return rows.map(row => {
+        row.items.sort((a, b) => a.x - b.x);
+        const columns = [];
+        let currentCol = "";
+        let prevEnd = null;
+
+        row.items.forEach(item => {
+          const gap = prevEnd === null ? 0 : item.x - prevEnd;
+          const colThreshold = Math.max(14, item.height * 1.4);
+          if (prevEnd !== null && gap > colThreshold) {
+            if (currentCol.trim()) columns.push(cleanSpaces(currentCol));
+            currentCol = item.str;
+          } else {
+            const needSpace = prevEnd !== null && gap > 1.5 && !currentCol.endsWith(" ") && !item.str.startsWith(" ");
+            currentCol += (needSpace ? " " : "") + item.str;
+          }
+          prevEnd = item.x + item.width;
+        });
+        if (currentCol.trim()) columns.push(cleanSpaces(currentCol));
+        return columns;
+      });
+    }
+
+    function enhanceCanvasForOCR(canvas) {
+      const ctx = canvas.getContext("2d");
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = imgData.data;
+      const hist = new Uint32Array(256);
+      const totalPixels = canvas.width * canvas.height;
+      const grays = new Uint8Array(totalPixels);
+
+      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+        const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+        grays[p] = g;
+        hist[g]++;
+      }
+
+      const findPercentile = (pct) => {
+        const target = totalPixels * pct;
+        let sum = 0;
+        for (let v = 0; v < 256; v++) {
+          sum += hist[v];
+          if (sum >= target) return v;
+        }
+        return 255;
+      };
+
+      const median = findPercentile(0.5);
+      const isDarkBg = median < 120;
+      let pLow = findPercentile(0.02);
+      let pHigh = findPercentile(0.98);
+      if (isDarkBg) {
+        const tmpLow = 255 - pHigh;
+        const tmpHigh = 255 - pLow;
+        pLow = tmpLow;
+        pHigh = tmpHigh;
+      }
+      const span = Math.max(24, pHigh - pLow);
+
+      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+        let g = isDarkBg ? 255 - grays[p] : grays[p];
+        let stretched = ((g - pLow) * 255) / span;
+        stretched = Math.max(0, Math.min(255, stretched));
+        // Tăng nhẹ độ tách chữ và nền nhưng giữ nguyên nét dấu sắc/nặng tiếng Việt
+        const boosted = Math.max(0, Math.min(255, (stretched - 128) * 1.15 + 125));
+        d[i] = d[i + 1] = d[i + 2] = boosted;
+        d[i + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      return canvas;
+    }
+
+    function extractOcrLinesFromResult(result) {
+      const blocks = result?.data?.blocks || [];
+      const rawWords = [];
+      blocks.forEach(block => {
+        (block.paragraphs || []).forEach(para => {
+          (para.lines || []).forEach(line => {
+            (line.words || []).forEach(w => {
+              const t = cleanSpaces(w.text);
+              if (!t || !w.bbox) return;
+              if (/^[¢°©®™§¤◊♦▪▫■□●○◌◎►▸▹▻✓✔✗✘•·~_\\\[\]{}()<>«»£€¥]+$/.test(t)) return;
+              const isShortValid = /^(go|do|be|to|in|on|at|up|by|of|is|it|we|he|me|my|us|no|ok|an|am|as|so|if|or|v|n|đi|ở|xe|bị|bò|gà|cá|ba|mẹ|la|ra|vô|tư|số|-|–|—|:|=)$/i.test(t);
+              if ((w.confidence || 0) < 58 && t.length <= 2 && !isShortValid) return;
+              rawWords.push({
+                text: t,
+                conf: w.confidence || 0,
+                x0: w.bbox.x0,
+                y0: w.bbox.y0,
+                x1: w.bbox.x1,
+                y1: w.bbox.y1,
+                cy: (w.bbox.y0 + w.bbox.y1) / 2,
+                h: Math.max(8, w.bbox.y1 - w.bbox.y0)
+              });
+            });
+          });
+        });
+      });
+
+      if (rawWords.length === 0) {
+        return (result?.data?.text || "").split(/\r?\n/);
+      }
+
+      rawWords.sort((a, b) => a.cy - b.cy || a.x0 - b.x0);
+      const rows = [];
+      rawWords.forEach(w => {
+        const tol = Math.max(8, w.h * 0.6);
+        let row = rows.find(r => Math.abs(r.cy - w.cy) <= tol);
+        if (!row) {
+          row = { cy: w.cy, h: w.h, words: [] };
+          rows.push(row);
+        }
+        row.words.push(w);
+      });
+
+      return rows.map(row => {
+        row.words.sort((a, b) => a.x0 - b.x0);
+        const avgH = row.words.reduce((s, w) => s + w.h, 0) / row.words.length;
+        const cols = [];
+        let cur = "";
+        let prevX1 = null;
+        row.words.forEach(w => {
+          const gap = prevX1 === null ? 0 : w.x0 - prevX1;
+          const colGap = Math.max(22, avgH * 1.8);
+          if (prevX1 !== null && gap > colGap) {
+            if (cur.trim()) cols.push(cur.trim());
+            cur = w.text;
+          } else {
+            cur += (cur ? " " : "") + w.text;
+          }
+          prevX1 = w.x1;
+        });
+        if (cur.trim()) cols.push(cur.trim());
+        return cols.length >= 2 ? cols.join("\t") : (cols[0] || "");
+      }).filter(Boolean);
+    }
+
+    async function runTesseractOcr(canvas, onProgress) {
+      const worker = await Tesseract.createWorker("eng+vie", 1, {
+        logger: m => {
+          if (onProgress && m.status === "recognizing text") {
+            onProgress(Math.round(m.progress * 100));
+          }
+        }
+      });
+      try {
+        await worker.setParameters({ preserve_interword_spaces: "1" });
+        return await worker.recognize(canvas, {}, { blocks: true });
+      } finally {
+        await worker.terminate();
+      }
+    }
+
+    async function ocrPdfPages(pdf, statusEl) {
+      if (typeof Tesseract === "undefined") {
+        throw new Error("PDF này là file ảnh/scan nhưng thư viện OCR (Tesseract.js) chưa sẵn sàng.");
+      }
+      const allLines = [];
+      const worker = await Tesseract.createWorker("eng+vie");
+      try {
+        await worker.setParameters({ preserve_interword_spaces: "1" });
+        for (let i = 1; i <= pdf.numPages; i++) {
+          statusEl.textContent = `⏳ PDF dạng ảnh — đang OCR trang ${i} / ${pdf.numPages}...`;
+          const page = await pdf.getPage(i);
+          const viewport = page.getViewport({ scale: 2.2 });
+          const canvas = document.createElement("canvas");
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          const ctx = canvas.getContext("2d");
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          enhanceCanvasForOCR(canvas);
+          const result = await worker.recognize(canvas, {}, { blocks: true });
+          const structured = extractOcrLinesFromResult(result);
+          const rawText = (result?.data?.text || "").split(/\r?\n/);
+          const pStruct = extractPairsFromLines(structured);
+          const pRaw = extractPairsFromLines(rawText);
+          allLines.push(...(pStruct.length >= pRaw.length ? structured : rawText));
+        }
+      } finally {
+        await worker.terminate();
+      }
+      return extractPairsFromLines(allLines);
+    }
+
+    async function parsePdfFile(file, statusEl) {
+      if (typeof pdfjsLib === "undefined") {
+        throw new Error("Thư viện đọc PDF (PDF.js) chưa được tải. Vui lòng kiểm tra kết nối mạng.");
+      }
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
+      const extracted = [];
+      const seen = new Set();
+      let totalItems = 0;
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        statusEl.textContent = `⏳ Đang đọc trang PDF ${i} / ${pdf.numPages}...`;
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        totalItems += textContent.items.length;
+
+        const rows = groupPdfItemsIntoRows(textContent.items);
+        rows.forEach(cols => {
+          if (cols.length >= 2) {
+            pickPairsFromRowCells(cols).forEach(pair => {
+              if (!seen.has(pair.toLowerCase())) {
+                seen.add(pair.toLowerCase());
+                extracted.push(pair);
+              }
+            });
+          } else if (cols.length === 1) {
+            const parsed = parseVocabLine(cols[0]);
+            if (parsed) {
+              const pair = `${parsed.word} - ${parsed.meaning}`;
+              if (!seen.has(pair.toLowerCase())) {
+                seen.add(pair.toLowerCase());
+                extracted.push(pair);
+              }
+            }
+          }
+        });
+      }
+
+      if (extracted.length === 0 && totalItems === 0 && pdf.numPages > 0) {
+        return await ocrPdfPages(pdf, statusEl);
+      }
+
+      return extracted;
+    }
+
+    async function processDocumentFile(file) {
+      const status = document.getElementById("fileParseStatus");
+      const name = file.name.toLowerCase();
+      status.style.color = "var(--primary)";
+      status.textContent = `⏳ Đang phân tích "${file.name}"...`;
+
+      try {
+        suggestTopicFromFilename(file.name);
+        if (name.endsWith(".txt") || name.endsWith(".csv")) {
+          const text = await file.text();
+          const lines = text.split(/\r?\n/);
+          const pairs = extractPairsFromLines(lines);
+          document.getElementById("bulkInputText").value = pairs.length > 0 ? pairs.join("\n") : text;
+          status.style.color = "var(--success-text)";
+          status.textContent = `✅ Đọc file TXT/CSV thành công (${pairs.length} cặp từ nhận diện được).`;
+        } else if (name.endsWith(".docx")) {
+          const pairs = await parseDocxFile(file);
+          document.getElementById("bulkInputText").value = pairs.join("\n");
+          if (pairs.length > 0) {
+            status.style.color = "var(--success-text)";
+            status.textContent = `✅ Trích xuất thành công ${pairs.length} từ vựng từ file Word!`;
+          } else {
+            status.style.color = "var(--amber-text)";
+            status.textContent = "⚠️ Đã đọc file Word nhưng không tìm thấy cặp 'Từ - Nghĩa' nào phù hợp.";
+          }
+        } else if (name.endsWith(".pdf")) {
+          const pairs = await parsePdfFile(file, status);
+          document.getElementById("bulkInputText").value = pairs.join("\n");
+          if (pairs.length > 0) {
+            status.style.color = "var(--success-text)";
+            status.textContent = `✅ Trích xuất thành công ${pairs.length} từ vựng từ PDF!`;
+          } else {
+            status.style.color = "var(--amber-text)";
+            status.textContent = "⚠️ Không trích xuất được cặp từ nào từ file PDF này.";
+          }
+        } else {
+          status.style.color = "var(--danger-text)";
+          status.textContent = "❌ Định dạng file không được hỗ trợ. Hãy chọn .pdf, .docx, .txt hoặc .csv.";
+        }
+      } catch (err) {
+        console.error(err);
+        status.style.color = "var(--danger-text)";
+        status.textContent = `❌ Lỗi đọc file: ${err.message || "File bị hỏng hoặc không hợp lệ."}`;
+      }
+    }
+
+    async function handleDocumentUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      await processDocumentFile(file);
+      e.target.value = "";
+    }
+
+    function preprocessImageForOCR(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const scale = img.width < 2000 ? Math.min(2.6, 2200 / Math.max(1, img.width)) : 1;
+          const drawW = Math.round(img.width * scale);
+          const drawH = Math.round(img.height * scale);
+
+          const workCanvas = document.createElement("canvas");
+          workCanvas.width = drawW;
+          workCanvas.height = drawH;
+          const wctx = workCanvas.getContext("2d");
+          wctx.imageSmoothingEnabled = true;
+          wctx.imageSmoothingQuality = "high";
+          wctx.fillStyle = "#ffffff";
+          wctx.fillRect(0, 0, drawW, drawH);
+          wctx.drawImage(img, 0, 0, drawW, drawH);
+          enhanceCanvasForOCR(workCanvas);
+
+          const pad = 24;
+          const canvas = document.createElement("canvas");
+          canvas.width = drawW + pad * 2;
+          canvas.height = drawH + pad * 2;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(workCanvas, pad, pad);
+          resolve(canvas);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("Không thể đọc dữ liệu hình ảnh."));
+        };
+        img.src = url;
+      });
+    }
+
+    async function processImageFile(file) {
+      const status = document.getElementById("ocrStatus");
+      status.style.color = "var(--primary)";
+      if (typeof Tesseract === "undefined") {
+        status.style.color = "var(--danger-text)";
+        status.textContent = "❌ Thư viện OCR (Tesseract.js) chưa được tải. Hãy kiểm tra mạng.";
+        return;
+      }
+      status.textContent = "⏳ Đang xử lý ảnh và nhận diện chữ (OCR)...";
+      try {
+        suggestTopicFromFilename(file.name);
+        const processedCanvas = await preprocessImageForOCR(file);
+        const result = await runTesseractOcr(processedCanvas, pct => {
+          status.textContent = `⏳ Đang quét OCR: ${pct}%`;
+        });
+        const rawTextLines = (result?.data?.text || "").split(/\r?\n/);
+        const structuredLines = extractOcrLinesFromResult(result);
+        detectOcrHeadingTopic(rawTextLines);
+
+        const pairsFromStructured = extractPairsFromLines(structuredLines);
+        const pairsFromRaw = extractPairsFromLines(rawTextLines);
+        const cleanedPairs = pairsFromStructured.length >= pairsFromRaw.length ? pairsFromStructured : pairsFromRaw;
+
+        document.getElementById("bulkInputText").value = cleanedPairs.length > 0
+          ? cleanedPairs.join("\n")
+          : (result?.data?.text || "").trim();
+
+        if (cleanedPairs.length > 0) {
+          status.style.color = "var(--success-text)";
+          status.textContent = `✅ OCR hoàn tất! Đã nhận diện ${cleanedPairs.length} cặp từ vựng.`;
+        } else {
+          status.style.color = "var(--amber-text)";
+          status.textContent = "⚠️ OCR xong nhưng chưa tách được định dạng 'Word - Nghĩa', bạn có thể chỉnh tay ở ô bên dưới.";
+        }
+      } catch (err) {
+        console.error(err);
+        status.style.color = "var(--danger-text)";
+        status.textContent = `❌ Lỗi OCR: ${err.message || "Không thể quét ảnh."}`;
+      }
+    }
+
+    async function handleImageOCR(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      await processImageFile(file);
+      e.target.value = "";
+    }
+
+    function setupDropZone(zoneId, handler) {
+      const zone = document.getElementById(zoneId);
+      if (!zone) return;
+      ["dragenter", "dragover"].forEach(evtName => {
+        zone.addEventListener(evtName, e => {
+          e.preventDefault();
+          zone.style.borderColor = "var(--primary)";
+          zone.style.background = "var(--primary-soft)";
+        });
+      });
+      ["dragleave", "drop"].forEach(evtName => {
+        zone.addEventListener(evtName, e => {
+          e.preventDefault();
+          zone.style.borderColor = "var(--border-strong)";
+          zone.style.background = "var(--bg-subtle)";
+        });
+      });
+      zone.addEventListener("drop", e => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file) handler(file);
+      });
+    }
+
+    setupDropZone("docDropZone", processDocumentFile);
+    setupDropZone("imgDropZone", processImageFile);
+
+    function normalizeBulkTextarea() {
+      const area = document.getElementById("bulkInputText");
+      const raw = area.value.trim();
+      if (!raw) { showToast("Ô nhập đang trống!"); return; }
+      const pairs = extractPairsFromLines(raw.split(/\r?\n/));
+      if (pairs.length > 0) {
+        area.value = pairs.join("\n");
+        showToast(`✨ Đã chuẩn hóa ${pairs.length} dòng!`);
+      } else {
+        showToast("Không nhận diện được cặp 'Word - Nghĩa' hợp lệ.");
+      }
+    }
+
+    function handleBulkImport(mode = "append") {
+      const raw = document.getElementById("bulkInputText").value.trim();
+      if (!raw) { showToast("Chưa có nội dung!"); return; }
+      const topicName = (document.getElementById("importTopicInput")?.value || "").trim() || "Từ Tự Thêm";
+      const lines = raw.split(/\r?\n/);
+
+      const parsedItems = [];
+      const batchSeen = new Set();
+      lines.forEach(line => {
+        const parsed = parseVocabLine(line);
+        if (parsed) {
+          const key = parsed.word.toLowerCase();
+          if (!batchSeen.has(key)) {
+            batchSeen.add(key);
+            parsedItems.push({
+              id: generateId(),
+              topic: topicName,
+              word: parsed.word,
+              meaning: parsed.meaning
+            });
+          }
+        }
+      });
+
+      if (parsedItems.length === 0) {
+        showToast("Không tìm thấy định dạng 'Word - Nghĩa'");
+        return;
+      }
+
+      if (mode === "replace") {
+        const currentTotal = getAllVocabulary().length;
+        if (currentTotal > 0 && !confirm(`Thay thế toàn bộ ${currentTotal} từ hiện có bằng ${parsedItems.length} từ mới?`)) {
+          return;
+        }
+        vocabularyList = [];
+        customVocabulary = parsedItems;
+        appState.missedWordIds = [];
+        selectedTopic = "all";
+        saveState();
+        document.getElementById("bulkInputText").value = "";
+        renderVocabTable();
+        renderMissedTable();
+        showToast(`🔄 Đã thay thế toàn bộ danh sách bằng ${parsedItems.length} từ mới (chủ đề "${topicName}")!`);
+        return;
+      }
+
+      const existingSet = new Set(getAllVocabulary().map(i => i.word.trim().toLowerCase()));
+      const newItems = parsedItems.filter(item => !existingSet.has(item.word.toLowerCase()));
+      const skippedDup = parsedItems.length - newItems.length;
+
+      if (newItems.length > 0) {
+        customVocabulary.push(...newItems);
+        saveState();
+        document.getElementById("bulkInputText").value = "";
+        renderVocabTable();
+        const dupMsg = skippedDup > 0 ? ` (bỏ qua ${skippedDup} từ trùng)` : "";
+        showToast(`✨ Đã nhập thêm ${newItems.length} từ vào chủ đề "${topicName}"${dupMsg}!`);
+      } else {
+        showToast(`⚠️ Tất cả ${skippedDup} từ đều đã tồn tại trong danh sách.`);
+      }
+    }
+
+    function handleAddNewVocab(e) {
+      e.preventDefault();
+      const word = document.getElementById("newWord").value.trim();
+      const meaning = document.getElementById("newMeaning").value.trim();
+      if (!word || !meaning) return;
+      const topicName = (document.getElementById("importTopicInput")?.value || "").trim() || "Từ Tự Thêm";
+      customVocabulary.push({ id: generateId(), topic: topicName, word, meaning });
+      saveState();
+      renderVocabTable();
+      document.getElementById("newWord").value = "";
+      document.getElementById("newMeaning").value = "";
+      showToast(`✨ Đã thêm từ: ${word}`);
+    }
+
+    function deleteCustomVocab(id) {
+      customVocabulary = customVocabulary.filter(i => i.id !== id);
+      vocabularyList = vocabularyList.filter(i => i.id !== id);
+      appState.missedWordIds = appState.missedWordIds.filter(i => i !== id);
+      saveState();
+      renderVocabTable();
+      showToast("Đã xóa từ vựng.");
+    }
+
+    function exportCustomData() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(getAllVocabulary(), null, 2));
+      const dl = document.createElement("a");
+      dl.setAttribute("href", dataStr);
+      dl.setAttribute("download", "vocab_backup.json");
+      document.body.appendChild(dl);
+      dl.click();
+      dl.remove();
+    }
+
+    function importJsonData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const imp = JSON.parse(evt.target.result);
+          if (Array.isArray(imp)) {
+            const validItems = imp
+              .filter(item => item && item.word && item.meaning)
+              .map(item => ({
+                id: generateId(),
+                topic: item.topic || "Từ Tự Thêm",
+                word: String(item.word).trim(),
+                meaning: String(item.meaning).trim()
+              }));
+            customVocabulary = [...customVocabulary, ...validItems];
+            saveState();
+            renderVocabTable();
+            showToast(`📥 Nhập thành công ${validItems.length} từ!`);
+          }
+        } catch (err) {
+          showToast("File JSON lỗi.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    }
+
+    function clearCustomVocab() {
+      if (customVocabulary.length === 0) {
+        showToast("Không có từ tự thêm nào để xóa.");
+        return;
+      }
+      if (confirm("Xóa toàn bộ từ tự thêm?")) {
+        customVocabulary = [];
+        saveState();
+        renderVocabTable();
+        showToast("Đã xóa hết từ tự thêm.");
+      }
+    }
+
+    function clearAllVocabulary() {
+      if (getAllVocabulary().length === 0) {
+        showToast("Danh sách từ vựng đang trống.");
+        return;
+      }
+      if (confirm("Xóa TOÀN BỘ danh sách từ vựng (bao gồm cả từ mặc định và từ tự thêm)?")) {
+        vocabularyList = [];
+        customVocabulary = [];
+        appState.missedWordIds = [];
+        selectedTopic = "all";
+        saveState();
+        renderVocabTable();
+        renderMissedTable();
+        showToast("Đã xóa toàn bộ danh sách từ vựng.");
+      }
+    }
+
+    loadState();
+  </script>
+</body>
+</html>
